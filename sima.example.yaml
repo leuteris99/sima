@@ -1,0 +1,63 @@
+# Example sima.yaml: describes the Cloudflare tunnels, resources and Access policies you want.
+#
+#   cp sima.example.yaml sima.yaml     # start from this file, or
+#   sima export -o sima.yaml           # start from what is live in your account
+#   sima diff                          # show what differs from Cloudflare
+#   sima apply --dry-run               # show the planned changes
+#   sima apply                         # make them
+#
+# sima.yaml is gitignored because it lists your real hostnames and internal addresses.
+# It never needs to contain secrets.
+
+version: 1
+profile: default
+base_domain: example.com
+
+# Reusable Access policies. Rules use the Cloudflare API format and are sent as written.
+policies:
+  team-devs:
+    decision: allow # allow, block, bypass, or non_identity (service tokens)
+    include:
+      - email_domain:
+          domain: example.com
+    exclude:
+      - email:
+          email: former-dev@example.com
+  ci-bot:
+    decision: non_identity
+    include:
+      - service_token:
+          token_id: 00000000-0000-0000-0000-000000000000 # the token's ID, not its secret
+
+# Tunnels by name. A tunnel that does not exist yet is created.
+tunnels:
+  prod-eu-1:
+    resources:
+      - name: prod-ssh
+        protocol: ssh # ssh, tcp, http, https, rdp, smb, unix or bastion
+        service: ssh://localhost:22 # address as seen from the machine running cloudflared
+        hostname: prod-ssh.example.com # default: <name>.<base_domain>
+        ssh_user: ops # default user for `sima connect prod-ssh`
+        access:
+          enabled: true
+          policies: [team-devs]
+          browser_terminal: false
+
+      - name: prod-db
+        protocol: tcp
+        service: tcp://127.0.0.1:5432
+        local_port: 15432
+        access:
+          enabled: true
+          policies: [team-devs, ci-bot]
+
+      # Without an access block, a resource is PUBLIC: anyone on the internet can reach it.
+      - name: status
+        protocol: http
+        service: http://localhost:8080
+
+    # Private networks reachable through this tunnel with the WARP client.
+    cidr_routes:
+      - network: 10.42.0.0/24
+        virtual_network: prod-eu # must already exist: `sima net vnet --help`
+        comment: EU private network

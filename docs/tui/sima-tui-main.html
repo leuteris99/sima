@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>sima TUI — Main Workspace Views</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .shell {
+    background: var(--code-background, var(--card));
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 12px;
+  }
+  /* Top status bar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .brand-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand {
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: 0.04em;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--secondary-foreground, var(--foreground));
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .pill.ok { border-color: var(--success); color: var(--success); }
+  .pill.warn { border-color: var(--warning); color: var(--warning); background: var(--warning-surface, var(--secondary)); }
+  .pill.info { border-color: var(--info); color: var(--info); }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; display: inline-block;
+  }
+  .dot.healthy { background: var(--success); }
+  .dot.degraded { background: var(--warning); }
+  .dot.down { background: var(--destructive); }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .tab {
+    background: transparent;
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .tab:hover { color: var(--foreground); border-color: var(--ring); }
+  .tab.active {
+    background: var(--accent-surface, var(--secondary));
+    color: var(--primary);
+    border-color: var(--primary);
+    font-weight: 600;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+    font-size: 10.5px;
+    margin-right: 4px;
+  }
+
+  /* Filter row */
+  .filterbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    background: var(--card);
+    font-size: 11.5px;
+  }
+  .filter-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 11.5px;
+    flex: 1;
+    min-width: 120px;
+  }
+  .filter-meta { color: var(--muted-foreground); font-size: 11px; white-space: nowrap; }
+
+  /* Split master/detail */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .split { grid-template-columns: 1fr; }
+  }
+  .pane {
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    background: var(--card);
+    padding: 10px;
+    min-width: 0;
+  }
+  .pane-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  /* Table list */
+  .list { display: flex; flex-direction: column; gap: 4px; }
+  .row {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .row:hover { background: var(--secondary); }
+  .row.selected {
+    background: var(--accent-surface, var(--secondary));
+    border-color: var(--primary);
+  }
+  .row-name {
+    font-weight: 600;
+    color: var(--foreground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .row-sub {
+    display: block;
+    font-weight: 400;
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .badge.ssh { color: var(--chart-1, var(--primary)); border-color: var(--chart-1, var(--primary)); }
+  .badge.tcp { color: var(--chart-2, var(--info)); border-color: var(--chart-2, var(--info)); }
+  .badge.http { color: var(--chart-3, var(--success)); border-color: var(--chart-3, var(--success)); }
+  .badge.rdp { color: var(--chart-4, var(--warning)); border-color: var(--chart-4, var(--warning)); }
+  .badge.cidr { color: var(--chart-5, var(--info)); border-color: var(--chart-5, var(--info)); }
+  .badge.access {
+    background: var(--accent-surface, var(--secondary));
+    color: var(--success);
+    border-color: var(--success);
+  }
+  .badge.public {
+    background: var(--warning-surface, var(--secondary));
+    color: var(--warning);
+    border-color: var(--warning);
+  }
+  .badge.svc {
+    color: var(--info);
+    border-color: var(--info);
+  }
+
+  /* Inspector key-values */
+  .kv-list { display: flex; flex-direction: column; gap: 6px; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; }
+  .kv .k { color: var(--muted-foreground); white-space: nowrap; }
+  .kv .v { color: var(--foreground); text-align: right; overflow-wrap: anywhere; }
+  .kv .v.accent { color: var(--primary); font-weight: 600; }
+  .kv .v.ok { color: var(--success); }
+  .kv .v.warn { color: var(--warning); }
+  .kv .v.err { color: var(--destructive); }
+  .divider { border-top: 1px dashed var(--border); margin: 8px 0; }
+  .actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .action-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+  .action-chip.primary {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--accent-surface, var(--secondary));
+  }
+
+  /* Manifest diff lines */
+  .diff-line {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    margin-bottom: 4px;
+    border-left: 3px solid transparent;
+  }
+  .diff-add { background: var(--accent-surface, var(--secondary)); border-left-color: var(--success); color: var(--success); }
+  .diff-mod { background: var(--warning-surface, var(--secondary)); border-left-color: var(--warning); color: var(--warning); }
+  .diff-del { background: var(--destructive-surface, var(--secondary)); border-left-color: var(--destructive); color: var(--destructive); }
+
+  /* Footer bar */
+  .footer {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--muted-foreground);
+    font-size: 11px;
+  }
+  .keys { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hint-note {
+    font-family: var(--font-sans, system-ui, sans-serif);
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+</style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top bar -->
+    <div class="topbar">
+      <div class="brand-group">
+        <span class="brand">◆ SIMA</span>
+        <span class="pill info">[p] prod · example.com</span>
+        <span class="pill ok"><span class="dot healthy"></span> Access: Org JWT (18h)</span>
+      </div>
+      <div class="brand-group">
+        <span class="pill"><span class="dot healthy"></span> 3/4 Tunnels Up</span>
+        <span class="pill warn">sima.yaml: 2 drift</span>
+      </div>
+    </div>
+
+    <!-- Navigation tabs -->
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="resources"><span class="kbd">1</span>Resources (5)</button>
+      <button class="tab" data-tab="tunnels"><span class="kbd">2</span>Tunnels (4)</button>
+      <button class="tab" data-tab="networks"><span class="kbd">3</span>Networks (3)</button>
+      <button class="tab" data-tab="access"><span class="kbd">4</span>Access (5)</button>
+      <button class="tab" data-tab="manifest"><span class="kbd">5</span>Manifest Diff</button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filterbar">
+      <span style="color: var(--primary); font-weight: 700;">/</span>
+      <input id="filterInput" class="filter-input" type="text" placeholder="Filter by name, protocol, tunnel, or hostname..." />
+      <span id="filterMeta" class="filter-meta">Showing 5 items · ↑/↓ select</span>
+    </div>
+
+    <!-- Main split content -->
+    <div class="split">
+      <div class="pane">
+        <div class="pane-title">
+          <span id="listTitle">PUBLISHED RESOURCES</span>
+          <span id="listCount">5 total</span>
+        </div>
+        <div id="itemList" class="list"></div>
+      </div>
+
+      <div class="pane">
+        <div class="pane-title">
+          <span>INSPECTOR</span>
+          <span id="inspectorTag">LIVE CF API</span>
+        </div>
+        <div id="inspectorBody"></div>
+      </div>
+    </div>
+
+    <!-- Footer keybindings -->
+    <div class="footer">
+      <div id="footerKeys" class="keys"></div>
+      <div><span class="kbd">Ctrl+P</span>Palette &nbsp;<span class="kbd">?</span>Help</div>
+    </div>
+  </div>
+
+  <div class="hint-note">
+    <span>Interactive Ratatui prototype — click tabs <strong>1–5</strong>, click rows to inspect, or type in the filter box.</span>
+    <span>Opt-in Access: resources show explicit <strong>Public</strong> vs <strong>Access</strong> badges.</span>
+  </div>
+
+<script>
+const DATA = {
+  resources: {
+    title: "PUBLISHED RESOURCES",
+    footer: [
+      ["Enter", "Connect"],
+      ["R", "Raw OpenSSH"],
+      ["f", "Forward"],
+      ["n", "New Resource"],
+      ["a", "Toggle Access"],
+      ["x", "Delete"]
+    ],
+    items: [
+      {
+        id: "prod-eu-ssh",
+        name: "prod-eu-ssh",
+        sub: "prod-eu-ssh.example.com · tunnel: prod-eu-1",
+        status: "healthy",
+        proto: "SSH",
+        protoClass: "ssh",
+        access: "Access",
+        accessClass: "access",
+        details: [
+          ["Hostname", "prod-eu-ssh.example.com", "accent"],
+          ["Origin Service", "ssh://127.0.0.1:22", ""],
+          ["Tunnel", "prod-eu-1 (healthy · 2 replicas)", "ok"],
+          ["Edge Colos", "FRA, AMS (cloudflared 2026.9.0)", ""],
+          ["DNS CNAME", "→ 8f4a...cfargotunnel.com (proxied)", ""],
+          ["Access Policy", "Allow: team-devs (reusable)", "ok"],
+          ["Browser Term", "Disabled", ""],
+          ["SSH Engine", "russh (HostKeyAlias pinned)", ""]
+        ],
+        actions: ["[Enter] SSH (russh)", "[R] System ssh", "[f] -L Forward", "[a] Edit Access"]
+      },
+      {
+        id: "prod-pg",
+        name: "prod-pg",
+        sub: "prod-pg.example.com · :15432 active",
+        status: "healthy",
+        proto: "TCP",
+        protoClass: "tcp",
+        access: "Access",
+        accessClass: "access",
+        details: [
+          ["Hostname", "prod-pg.example.com", "accent"],
+          ["Origin Service", "tcp://10.42.0.14:5432", ""],
+          ["Tunnel", "prod-eu-1 (healthy)", "ok"],
+          ["Local Forward", "127.0.0.1:15432 (active · 12m)", "ok"],
+          ["Access Policy", "Allow: team-devs, Service Auth: ci-bot", "ok"],
+          ["Client Cmd", "cloudflared access tcp --url 127.0.0.1:15432", ""]
+        ],
+        actions: ["[Enter] Copy 127.0.0.1:15432", "[f] Stop Forward", "[a] Edit Access"]
+      },
+      {
+        id: "status-web",
+        name: "status-web",
+        sub: "status.example.com · no Access app",
+        status: "healthy",
+        proto: "HTTP",
+        protoClass: "http",
+        access: "Public",
+        accessClass: "public",
+        details: [
+          ["Hostname", "https://status.example.com", "accent"],
+          ["Origin Service", "http://localhost:8080", ""],
+          ["Tunnel", "edge-tools (healthy · 1 replica)", "ok"],
+          ["DNS CNAME", "→ 3c91...cfargotunnel.com (proxied)", ""],
+          ["Access Policy", "None — Public (created without --access)", "warn"],
+          ["TLS Verify", "Enabled (originServerName default)", ""]
+        ],
+        actions: ["[Enter] Open Browser", "[a] + Protect with Access", "[x] Remove"]
+      },
+      {
+        id: "win-build-rdp",
+        name: "win-build-rdp",
+        sub: "build-rdp.example.com · browser RDP on",
+        status: "degraded",
+        proto: "RDP",
+        protoClass: "rdp",
+        access: "Access",
+        accessClass: "access",
+        details: [
+          ["Hostname", "build-rdp.example.com", "accent"],
+          ["Origin Service", "rdp://localhost:3389", ""],
+          ["Tunnel", "win-runners (degraded · reconnecting)", "warn"],
+          ["Access Policy", "Allow: eng-admins (Browser RDP enabled)", "ok"],
+          ["Local Port", "127.0.0.1:13389 (avoids local 3389)", ""]
+        ],
+        actions: ["[Enter] Forward :13389", "[o] Open Browser RDP", "[a] Edit Access"]
+      },
+      {
+        id: "homelab-nas",
+        name: "homelab-nas",
+        sub: "nas-ssh.example.com · tunnel offline",
+        status: "down",
+        proto: "SSH",
+        protoClass: "ssh",
+        access: "Public",
+        accessClass: "public",
+        details: [
+          ["Hostname", "nas-ssh.example.com", "accent"],
+          ["Origin Service", "ssh://localhost:22", ""],
+          ["Tunnel", "homelab-01 (down · 0 connectors)", "err"],
+          ["Last Active", "2026-11-29 22:14 UTC", ""],
+          ["Access Policy", "None — Public", "warn"]
+        ],
+        actions: ["[b] Bootstrap Host", "[a] + Protect with Access", "[x] Remove"]
+      }
+    ]
+  },
+  tunnels: {
+    title: "REMOTELY-MANAGED TUNNELS",
+    footer: [
+      ["c", "Create Tunnel"],
+      ["b", "Bootstrap Snippet"],
+      ["t", "Copy Token"],
+      ["r", "Refresh"],
+      ["x", "Delete"]
+    ],
+    items: [
+      {
+        id: "prod-eu-1",
+        name: "prod-eu-1",
+        sub: "8f4a92c1-... · 2 replicas · 3 routes",
+        status: "healthy",
+        proto: "2x HA",
+        protoClass: "http",
+        access: "healthy",
+        accessClass: "access",
+        details: [
+          ["Tunnel UUID", "8f4a92c1-7d3e-4a12-9b10-55e1a0c219ab", "accent"],
+          ["Config Source", "cloudflare (remotely-managed)", "ok"],
+          ["Connectors", "2 active (FRA, AMS) · v2026.9.0", "ok"],
+          ["Origin IPs", "198.51.100.12, 198.51.100.13", ""],
+          ["Ingress Rules", "2 published apps + http_status:404", ""],
+          ["CIDR Routes", "10.42.0.0/24 (vnet: prod-eu)", ""]
+        ],
+        actions: ["[b] Bootstrap (systemd/Docker)", "[t] Fetch Token", "[n] Add Route"]
+      },
+      {
+        id: "edge-tools",
+        name: "edge-tools",
+        sub: "3c9104fe-... · 1 replica · 1 route",
+        status: "healthy",
+        proto: "1x",
+        protoClass: "tcp",
+        access: "healthy",
+        accessClass: "access",
+        details: [
+          ["Tunnel UUID", "3c9104fe-12b0-4f88-a002-119b4d77e201", "accent"],
+          ["Config Source", "cloudflare (remotely-managed)", "ok"],
+          ["Connectors", "1 active (LHR) · v2026.9.0", "ok"],
+          ["Ingress Rules", "status.example.com + 404 catch-all", ""]
+        ],
+        actions: ["[b] Bootstrap", "[t] Fetch Token", "[x] Delete"]
+      },
+      {
+        id: "win-runners",
+        name: "win-runners",
+        sub: "a219cd04-... · 1 pending reconnect",
+        status: "degraded",
+        proto: "1x",
+        protoClass: "rdp",
+        access: "degraded",
+        accessClass: "public",
+        details: [
+          ["Tunnel UUID", "a219cd04-98f1-44c0-8d21-6c7f3301ab90", "accent"],
+          ["Status", "degraded (is_pending_reconnect=true)", "warn"],
+          ["Connectors", "1 (IAD) · v2026.7.2 (update available)", "warn"],
+          ["Ingress Rules", "build-rdp.example.com + 404 catch-all", ""]
+        ],
+        actions: ["[b] Upgrade Command", "[r] Recheck Health"]
+      },
+      {
+        id: "homelab-01",
+        name: "homelab-01",
+        sub: "d0771e2a-... · 0 replicas",
+        status: "down",
+        proto: "0x",
+        protoClass: "ssh",
+        access: "down",
+        accessClass: "public",
+        details: [
+          ["Tunnel UUID", "d0771e2a-55c9-49a1-b310-0e4f9910de22", "accent"],
+          ["Status", "down (0 active connectors)", "err"],
+          ["Ingress Rules", "nas-ssh.example.com + 404 catch-all", ""]
+        ],
+        actions: ["[b] Bootstrap Host", "[t] Copy Token", "[x] Delete"]
+      }
+    ]
+  },
+  networks: {
+    title: "PRIVATE NETWORKS & WARP ROUTES",
+    footer: [
+      ["n", "Add CIDR Route"],
+      ["v", "New VNet"],
+      ["k", "SSH CA Setup"],
+      ["x", "Remove Route"]
+    ],
+    items: [
+      {
+        id: "vpc-eu",
+        name: "10.42.0.0/24",
+        sub: "vnet: prod-eu · tunnel: prod-eu-1",
+        status: "healthy",
+        proto: "CIDR",
+        protoClass: "cidr",
+        access: "WARP",
+        accessClass: "access",
+        details: [
+          ["Network CIDR", "10.42.0.0/24", "accent"],
+          ["Virtual Network", "prod-eu (isolated routing domain)", ""],
+          ["Tunnel", "prod-eu-1 (healthy)", "ok"],
+          ["Infra SSH CA", "Configured (short-lived certs ready)", "ok"],
+          ["API Endpoint", "/accounts/{id}/teamnet/routes", ""]
+        ],
+        actions: ["[k] View SSH CA Pubkey", "[n] Add Route", "[x] Delete Route"]
+      },
+      {
+        id: "vpc-staging",
+        name: "10.42.0.0/24 (staging)",
+        sub: "vnet: staging-eu · overlapping CIDR isolated",
+        status: "healthy",
+        proto: "CIDR",
+        protoClass: "cidr",
+        access: "WARP",
+        accessClass: "access",
+        details: [
+          ["Network CIDR", "10.42.0.0/24", "accent"],
+          ["Virtual Network", "staging-eu (non-default VNet)", "ok"],
+          ["Tunnel", "edge-tools (healthy)", "ok"],
+          ["Note", "Virtual network prevents overlap with prod-eu", ""]
+        ],
+        actions: ["[v] Switch VNet", "[x] Delete Route"]
+      },
+      {
+        id: "infra-ssh-ca",
+        name: "Access for Infrastructure (SSH)",
+        sub: "WARP + short-lived SSH certs + audit logs",
+        status: "healthy",
+        proto: "SSH CA",
+        protoClass: "ssh",
+        access: "CA Ready",
+        accessClass: "svc",
+        details: [
+          ["CA Status", "Active (Zero Trust Service Credentials)", "ok"],
+          ["Origin Setup", "TrustedUserCAKeys /etc/ssh/ca.pub", ""],
+          ["Client Flow", "Native `ssh user@10.42.0.14` via WARP", "accent"],
+          ["Audit Logs", "SSH command logging supported", ""]
+        ],
+        actions: ["[k] Copy ca.pub Snippet", "[n] Add Infra Target"]
+      }
+    ]
+  },
+  access: {
+    title: "REUSABLE POLICIES & SERVICE TOKENS",
+    footer: [
+      ["L", "Access Login"],
+      ["X", "Clear Tokens"],
+      ["n", "New Policy"],
+      ["s", "New Service Token"],
+      ["r", "Refresh Token"]
+    ],
+    items: [
+      {
+        id: "pol-devs",
+        name: "team-devs",
+        sub: "Reusable Policy · Allow @example.com · 3 apps",
+        status: "healthy",
+        proto: "ALLOW",
+        protoClass: "http",
+        access: "Reusable",
+        accessClass: "access",
+        details: [
+          ["Decision", "allow (identity-based)", "ok"],
+          ["Include Rules", "email_domain: example.com", ""],
+          ["Attached Apps", "prod-eu-ssh, prod-pg, win-build-rdp", "accent"],
+          ["API Endpoint", "/accounts/{id}/access/policies", ""]
+        ],
+        actions: ["[e] Edit Rules", "[x] Delete Policy"]
+      },
+      {
+        id: "pol-ci",
+        name: "ci-bot-auth",
+        sub: "Reusable Policy · Service Auth · 1 app",
+        status: "healthy",
+        proto: "SVC AUTH",
+        protoClass: "tcp",
+        access: "non_identity",
+        accessClass: "svc",
+        details: [
+          ["Decision", "non_identity (Service Auth)", "ok"],
+          ["Include Rules", "service_token: ci-deploy-token", ""],
+          ["Require Rules", "ip: 203.0.113.0/24", ""],
+          ["Attached Apps", "prod-pg", "accent"]
+        ],
+        actions: ["[e] Edit Rules", "[x] Delete Policy"]
+      },
+      {
+        id: "tok-ci",
+        name: "ci-deploy-token",
+        sub: "Service Token · expires in 42 days",
+        status: "healthy",
+        proto: "TOKEN",
+        protoClass: "rdp",
+        access: "42d left",
+        accessClass: "svc",
+        details: [
+          ["Client ID", "a9f8c3...d120.access", "accent"],
+          ["Secret Storage", "OS Keyring (passed via env only)", "ok"],
+          ["Expires", "2027-01-11 (duration: 8760h)", ""],
+          ["Refresh", "Resets expiry without rotating secret", ""]
+        ],
+        actions: ["[r] Refresh Expiry", "[x] Revoke Token"]
+      },
+      {
+        id: "local-jwt",
+        name: "Local Session (~/.cloudflared)",
+        sub: "Org JWT valid · 18h 12m remaining",
+        status: "healthy",
+        proto: "SESSION",
+        protoClass: "ssh",
+        access: "Logged In",
+        accessClass: "access",
+        details: [
+          ["Store Path", "~/.cloudflared/*-org-token", ""],
+          ["State", "StateOrgToken (silent app-token exchange)", "ok"],
+          ["Expiry Skew", "60s pre-check before cloudflared spawn", ""],
+          ["Mode", "User Interactive (not service mode)", ""]
+        ],
+        actions: ["[L] Re-login", "[X] Logout & Clear Cache"]
+      }
+    ]
+  },
+  manifest: {
+    title: "HYBRID MANIFEST DIFF (sima.yaml vs CLOUDFLARE)",
+    footer: [
+      ["a", "Apply Plan"],
+      ["d", "Dry-Run"],
+      ["e", "Export Live → sima.yaml"],
+      ["r", "Recalculate Diff"]
+    ],
+    items: [
+      {
+        id: "diff-1",
+        name: "+ resource: metrics-ui",
+        sub: "Create ingress + CNAME (Public, no --access)",
+        status: "healthy",
+        proto: "CREATE",
+        protoClass: "http",
+        access: "Public",
+        accessClass: "public",
+        diffLines: [
+          { cls: "diff-add", txt: "+ ingress[edge-tools]: metrics.example.com → http://localhost:3000" },
+          { cls: "diff-add", txt: "+ dns[example.com]: CNAME metrics → 3c91...cfargotunnel.com (proxied)" },
+          { cls: "diff-mod", txt: "  access: skipped (enabled: false in sima.yaml)" }
+        ],
+        actions: ["[a] Apply This Change", "[d] Full Dry-Run"]
+      },
+      {
+        id: "diff-2",
+        name: "~ policy: team-devs",
+        sub: "Update reusable Access policy include rules",
+        status: "degraded",
+        proto: "UPDATE",
+        protoClass: "rdp",
+        access: "Access",
+        accessClass: "access",
+        diffLines: [
+          { cls: "diff-mod", txt: "~ access/policies/team-devs:" },
+          { cls: "diff-add", txt: "+   include: { email: contractor@partner.io }" },
+          { cls: "diff-del", txt: "-   exclude: { email: former-dev@example.com }" }
+        ],
+        actions: ["[a] Apply Plan", "[e] Overwrite sima.yaml from Live"]
+      }
+    ]
+  }
+};
+
+let currentTab = "resources";
+let selectedId = "prod-eu-ssh";
+let filterText = "";
+
+function render() {
+  const section = DATA[currentTab];
+  document.getElementById("listTitle").textContent = section.title;
+  const filtered = section.items.filter(it =>
+    (it.name + " " + it.sub + " " + it.proto + " " + it.access)
+      .toLowerCase()
+      .includes(filterText.toLowerCase())
+  );
+  if (!filtered.find(i => i.id === selectedId) && filtered.length) {
+    selectedId = filtered[0].id;
+  }
+  document.getElementById("listCount").textContent = `${filtered.length}/${section.items.length}`;
+  document.getElementById("filterMeta").textContent = `Showing ${filtered.length} · click or ↑/↓`;
+
+  const listEl = document.getElementById("itemList");
+  listEl.innerHTML = "";
+  filtered.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "row" + (item.id === selectedId ? " selected" : "");
+    div.innerHTML = `
+      <span class="dot ${item.status}"></span>
+      <div>
+        <span class="row-name">${item.name}</span>
+        <span class="row-sub">${item.sub}</span>
+      </div>
+      <span class="badge ${item.protoClass}">${item.proto}</span>
+      <span class="badge ${item.accessClass}">${item.access}</span>
+    `;
+    div.onclick = () => { selectedId = item.id; render(); };
+    listEl.appendChild(div);
+  });
+
+  const active = filtered.find(i => i.id === selectedId);
+  const insp = document.getElementById("inspectorBody");
+  if (!active) {
+    insp.innerHTML = `<div style="color:var(--muted-foreground)">No matching items.</div>`;
+  } else if (active.diffLines) {
+    insp.innerHTML = `
+      <div style="font-weight:600;margin-bottom:8px;">${active.name}</div>
+      ${active.diffLines.map(l => `<div class="diff-line ${l.cls}">${l.txt}</div>`).join("")}
+      <div class="actions-row">
+        ${active.actions.map((a, i) => `<span class="action-chip ${i===0?'primary':''}">${a}</span>`).join("")}
+      </div>
+    `;
+  } else {
+    insp.innerHTML = `
+      <div class="kv-list">
+        ${active.details.map(([k, v, cls]) => `<div class="kv"><span class="k">${k}</span><span class="v ${cls}">${v}</span></div>`).join("")}
+      </div>
+      <div class="divider"></div>
+      <div class="actions-row">
+        ${active.actions.map((a, i) => `<span class="action-chip ${i===0?'primary':''}">${a}</span>`).join("")}
+      </div>
+    `;
+  }
+
+  document.getElementById("footerKeys").innerHTML = section.footer
+    .map(([k, label]) => `<span><span class="kbd">${k}</span>${label}</span>`)
+    .join("");
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentTab = btn.dataset.tab;
+    selectedId = DATA[currentTab].items[0].id;
+    render();
+  };
+});
+
+document.getElementById("filterInput").addEventListener("input", e => {
+  filterText = e.target.value;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>

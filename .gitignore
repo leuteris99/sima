@@ -1,0 +1,11 @@
+/target/
+
+# Local settings and secrets
+/mise.local.toml
+/sima.yaml
+.env.*
+*.env
+.sima/
+
+*.log
+.DS_Store

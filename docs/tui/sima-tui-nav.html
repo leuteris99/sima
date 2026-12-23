@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>sima — Navigation Map & CLI/TUI Parity</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin-bottom: 8px;
+  }
+  .grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 620px) {
+    .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .node {
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    background: var(--card);
+    padding: 12px;
+  }
+  .node.accent { border-color: var(--primary); background: var(--accent-surface, var(--card)); }
+  .node-head {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 6px;
+  }
+  .node ul {
+    list-style: none;
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .node li { margin-top: 3px; }
+  .node li strong { color: var(--foreground); font-family: var(--font-mono, monospace); }
+
+  .flow-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 600px) { .flow-row { grid-template-columns: 1fr; } }
+  .box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    background: var(--card);
+    padding: 16px;
+  }
+  .map-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+  .map-table th {
+    text-align: left;
+    color: var(--muted-foreground);
+    font-weight: 600;
+    padding: 4px 6px 6px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 10.5px;
+    text-transform: uppercase;
+  }
+  .map-table td {
+    padding: 5px 6px 5px 0;
+    border-bottom: 1px dashed var(--border);
+    vertical-align: top;
+  }
+  .map-table tr:last-child td { border-bottom: none; }
+  .mono { font-family: var(--font-mono, monospace); font-size: 11px; color: var(--primary); }
+  .pill {
+    display: inline-block;
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="section-title">Ratatui Top-Level Views &amp; Modal Stack</div>
+    <div class="grid-5">
+      <div class="node accent">
+        <div class="node-head">[1] Resources</div>
+        <ul>
+          <li><strong>Enter</strong> Connect</li>
+          <li><strong>R</strong> Raw OpenSSH</li>
+          <li><strong>f</strong> Local Forward</li>
+          <li><strong>n</strong> New Wizard</li>
+          <li><strong>a</strong> Opt-In Access</li>
+        </ul>
+      </div>
+      <div class="node">
+        <div class="node-head">[2] Tunnels</div>
+        <ul>
+          <li><strong>c</strong> Create Tunnel</li>
+          <li><strong>b</strong> Bootstrap</li>
+          <li><strong>t</strong> Fetch Token</li>
+          <li><strong>r</strong> Health Poll</li>
+          <li><strong>x</strong> Delete</li>
+        </ul>
+      </div>
+      <div class="node">
+        <div class="node-head">[3] Networks</div>
+        <ul>
+          <li><strong>n</strong> Add CIDR</li>
+          <li><strong>v</strong> Virtual Nets</li>
+          <li><strong>k</strong> SSH CA Key</li>
+          <li><strong>i</strong> Infra Targets</li>
+          <li><strong>x</strong> Remove CIDR</li>
+        </ul>
+      </div>
+      <div class="node">
+        <div class="node-head">[4] Access</div>
+        <ul>
+          <li><strong>L</strong> Org Login</li>
+          <li><strong>X</strong> Logout Cache</li>
+          <li><strong>n</strong> Reusable Pol</li>
+          <li><strong>s</strong> Service Token</li>
+          <li><strong>r</strong> Refresh Exp</li>
+        </ul>
+      </div>
+      <div class="node">
+        <div class="node-head">[5] Manifest</div>
+        <ul>
+          <li><strong>d</strong> Diff Dry-Run</li>
+          <li><strong>a</strong> Apply Plan</li>
+          <li><strong>e</strong> Export Live</li>
+          <li><strong>p</strong> Profile Switch</li>
+          <li><strong>Ctrl+P</strong> Palette</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="box">
+        <div class="section-title">Protocol Dispatch on Connect</div>
+        <table class="map-table">
+          <thead><tr><th>Protocol</th><th>Default TUI / CLI Action</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><span class="pill">SSH</span></td>
+              <td><span class="mono">russh</span> embedded PTY + live <span class="mono">-L/-R</span> sidebar (<span class="mono">--raw</span> → system <span class="mono">ssh</span>)</td>
+            </tr>
+            <tr>
+              <td><span class="pill">TCP</span></td>
+              <td><span class="mono">cloudflared access tcp</span> on <span class="mono">127.0.0.1:&lt;port&gt;</span> + forwards tray</td>
+            </tr>
+            <tr>
+              <td><span class="pill">HTTP</span></td>
+              <td>Open browser or fetch <span class="mono">cf-access-token</span> header</td>
+            </tr>
+            <tr>
+              <td><span class="pill">RDP</span></td>
+              <td><span class="mono">cloudflared access rdp</span> (avoids local 3389) or browser RDP</td>
+            </tr>
+            <tr>
+              <td><span class="pill">CIDR</span></td>
+              <td>WARP private route + optional Access for Infrastructure SSH CA</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="box">
+        <div class="section-title">1:1 CLI ↔ TUI Parity</div>
+        <table class="map-table">
+          <thead><tr><th>TUI Trigger</th><th>CLI Equivalent</th></tr></thead>
+          <tbody>
+            <tr><td><span class="pill">n</span> Resource Wizard</td><td class="mono">sima resource add ... [--access]</td></tr>
+            <tr><td><span class="pill">a</span> Protect / Public</td><td class="mono">sima resource protect / unprotect</td></tr>
+            <tr><td><span class="pill">b</span> Bootstrap Modal</td><td class="mono">sima tunnel bootstrap &lt;t&gt;</td></tr>
+            <tr><td><span class="pill">d</span> / <span class="pill">a</span> Manifest Tab</td><td class="mono">sima diff / sima apply</td></tr>
+            <tr><td><span class="pill">Ctrl+P</span> Doctor</td><td class="mono">sima doctor --json</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

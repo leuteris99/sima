@@ -1,0 +1,62 @@
+# Hide these values in mise output
+redactions = ["SIMA_CF_API_TOKEN", "CF_SERVICE_TOKEN_SECRET"]
+
+[tools]
+rust = { version = "stable", components = "rustfmt,clippy" }
+cloudflared = "latest"
+
+[env]
+RUST_BACKTRACE = "1"
+SIMA_LOG = "sima=info"
+
+# Optional local settings. Do not fill them in here: this file is committed.
+# Put real values under [env] in mise.local.toml, which is gitignored and overrides this file.
+# They also override the profile saved by `sima init`.
+#
+# SIMA_PROFILE = "default"
+# SIMA_CF_API_TOKEN = "your-api-token"
+# SIMA_CF_ACCOUNT_ID = "your-account-id"
+# SIMA_CF_ZONE_ID = "your-zone-id"
+# SIMA_BASE_DOMAIN = "example.com"
+# SIMA_TEAM_DOMAIN = "myteam.cloudflareaccess.com"
+# SIMA_NON_INTERACTIVE = "false"
+#
+# Cloudflare Access service token, for CI and unattended use
+# CF_SERVICE_TOKEN_ID = "your-client-id.access"
+# CF_SERVICE_TOKEN_SECRET = "your-client-secret"
+
+[tasks.check]
+description = "Type-check the workspace"
+run = "cargo check --all-targets"
+
+[tasks.test]
+description = "Run unit and integration tests"
+run = "cargo test"
+
+[tasks.fmt]
+description = "Format Rust code"
+run = "cargo fmt --all"
+
+[tasks.fmt-check]
+description = "Check Rust formatting"
+run = "cargo fmt --all -- --check"
+
+[tasks.lint]
+description = "Run clippy lints"
+run = "cargo clippy --all-targets -- -D warnings"
+
+[tasks.build]
+description = "Build release binary"
+run = "cargo build --release"
+
+[tasks.dev]
+description = "Run sima (launches TUI when no args are given)"
+run = "cargo run --"
+
+[tasks.doctor]
+description = "Run sima environment diagnostics"
+run = "cargo run -- doctor"
+
+[tasks.ci]
+description = "Run formatting, lints, and tests"
+depends = ["fmt-check", "lint", "test"]

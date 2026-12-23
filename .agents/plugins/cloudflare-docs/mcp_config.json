@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "cloudflare-docs": {
+      "serverUrl": "https://docs.mcp.cloudflare.com/mcp",
+      "tools": {
+        "search_cloudflare_documentation": {
+          "eager": true
+        }
+      }
+    }
+  }
+}
